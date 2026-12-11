@@ -12,15 +12,6 @@
         git clone https://github.com/BiFroZZy/Messenger
         
     2) Установить библиотеки: 
-        go get "github.com/go-gomail/gomail"
-        go get "github.com/redis/go-redis/v9"
-        go get "github.com/joho/godotenv"
-        go get "github.com/jackc/pgx/v4"
-	    go get "github.com/labstack/echo/v4"
-        go get "github.com/gorilla/sessions"
-        go get "github.com/labstack/echo/v4/middleware"
-        go get "github.com/gorilla/websocket"
-        ну или же:
         go mod tidy 
     
 # Как запустить?

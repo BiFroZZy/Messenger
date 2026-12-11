@@ -3,8 +3,8 @@ package main
 import (
 	"log"
 	"github.com/joho/godotenv"
-	"Messanger/cmd/handlers"
-	"Messanger/internal/database"
+	"Messanger/cmd/server"
+	"Messanger/internal/repository"
 )
 
 func main(){

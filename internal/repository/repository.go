@@ -12,6 +12,16 @@ import (
 	"github.com/jackc/pgx/v4"
 	"github.com/labstack/echo/v4"
 )
+
+type Repository struct{
+
+}
+ 
+  
+
+
+
+
 // Проверка на наличие базы данных, если ее нет, он ее создает
 func InitDB(){
 	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", 
