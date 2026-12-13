@@ -1,171 +1,67 @@
-package database
+package repository
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"time"
-	"log"
-	"net/http"
-	"context"
-	_"strconv"
-	"fmt"
+	"uuid"
 
-	"github.com/jackc/pgx/v4"
-	"github.com/labstack/echo/v4"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rs/zerolog"
+
+	"Messanger/internal/logger"
+	"Messanger/internal/models"
 )
 
 type Repository struct{
-
+	pgxpool 	*pgxpool.Pool
+	logger 		zerolog.Logger
+	ctx 		context.Context
 }
  
-  
-
-
-
-
-// Проверка на наличие базы данных, если ее нет, он ее создает
-func InitDB(){
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", 
-		os.Getenv("POST_USER"),
-		os.Getenv("POST_PASSWORD"),
-		os.Getenv("POST_HOST"),
-		os.Getenv("POST_PORT"),
-		os.Getenv("POST_DB"),
-	)
-	conn, err := pgx.Connect(context.Background(), connStr)
+func NewRepo() (*Repository, error){
+	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s",os.Getenv("POST_USER"),os.Getenv("POST_PASSWORD"),os.Getenv("POST_HOST"),os.Getenv("POST_PORT"),os.Getenv("POST_DB"))
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, connStr)
 	if err != nil{
-		log.Fatalf("%v",err)
+		return nil,err
 	}
-	_, err = conn.Exec(context.Background(), `
-        CREATE TABLE IF NOT EXISTS data_user (
-			ID SERIAL PRIMARY KEY,
-            username VARCHAR(50),
-            password VARCHAR(50)
-        )
-    `)
-	if err != nil{
-		time.Sleep(2 * time.Second)
-		InitDB() // Рекурсия на проверку 
-		return
-	}
+	logger := logger.Logger()
+	return &Repository{
+		pgxpool: 	pool,
+		logger: 	logger,
+		ctx:		ctx,
+	}, nil
 }
-func RegPage(c echo.Context) error { 	
-	if c.Request().Method != http.MethodPost{
-		return c.Redirect(http.StatusFound, "/reg")
-	}
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", // Получаем переменные из среды окружения 
-		os.Getenv("POST_USER"),
-		os.Getenv("POST_PASSWORD"),
-		os.Getenv("POST_HOST"),
-		os.Getenv("POST_PORT"),
-		os.Getenv("POST_DB"),
-	)
-	getUsernameReg := c.FormValue("usernameReg")
-	getPasswordReg := c.FormValue("passwordReg")
-	// Проверка инфы с базы даннных 
-	conn, err := pgx.Connect(context.Background(), connStr)
-	if err != nil{
-		log.Printf("Error: %v",err)
-		return c.Render(http.StatusOK, "authorization", map[string]interface{}{
-			"Title": "Authorization",
-        	"Error": "Database connection error",
-		})
-	}
-	defer conn.Close(context.Background())
 
-	rows, err := conn.Query(context.Background(), "SELECT username, password FROM data_user")
-	if err != nil{
-		log.Fatal(err)
-	}
-	defer rows.Close()
-	var (
-		username string
-		password string
-	)
-	for rows.Next(){
-		err := rows.Scan(&username, &password)
-		if err != nil{
-			log.Fatal(err)
-		}
-		
-		if getUsernameReg == username || getPasswordReg == password{
-			data := struct{Error string}{Error: "Password or login already exists"}
-			return c.Render(http.StatusOK, "registration", data)
-		}
-	}// проверка инфы с таблиц базы данных
-	WriteSQL(getUsernameReg, getPasswordReg)
-	return c.Render(http.StatusOK, "registration", nil)
-}
-func AuthPage(c echo.Context) error{ 
-	if c.Request().Method != http.MethodPost {
-        return c.Redirect(http.StatusFound, "/auth")
-    }
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", 
-		os.Getenv("POST_USER"),
-		os.Getenv("POST_PASSWORD"),
-		os.Getenv("POST_HOST"),
-		os.Getenv("POST_PORT"),
-		os.Getenv("POST_DB"),
-	)
-	getUsernameAuth := c.FormValue("username")
-	getPasswordAuth := c.FormValue("password")
-
-	conn, err := pgx.Connect(context.Background(), connStr)
-	if err != nil{
-		log.Printf("Error: %v",err)
-		return c.Render(http.StatusOK, "authorization", map[string]interface{}{
-			"Title": "Authorization",
-        	"Error": "Database connection error",
-		})
-	}
-	defer conn.Close(context.Background())
-	
-	rows, err := conn.Query(context.Background(), "SELECT username, password FROM data_user")
-	if err != nil{
-		log.Fatal(err)
-	}
-	defer rows.Close()
-
-	var (
-		username string
-		password string
-	)
-	
-	for rows.Next(){
-		err := rows.Scan(&username, &password)
-		if err != nil{
-			return c.Render(http.StatusOK, "authorization", map[string]interface{}{
-				"Title": "Authorization",
-        		"Error": "Wrong password or login",
-			})
-		}
-		if getUsernameAuth == username && getPasswordAuth == password{
-			return c.Redirect(http.StatusFound, "/home")
-		}
-	}
-	return c.Render(http.StatusOK, "authorization", map[string]interface{}{
-		"Title": "Authorization",
-		"Error": "Wrong password or login",
-	})
+func (r *Repository) Close(){
+	r.pgxpool.Close()
 }
 
 // Запись информации о клиенте в базу данных
-func WriteSQL(username, password string) {
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s", 
-		os.Getenv("POST_USER"),
-		os.Getenv("POST_PASSWORD"),
-		os.Getenv("POST_HOST"),
-		os.Getenv("POST_PORT"),
-		os.Getenv("POST_DB"),
-	)
-	conn, err := pgx.Connect(context.Background(), connStr)
+func (r *Repository) CreateUser(username, password string) error{
+	_, err := r.pgxpool.Exec(context.Background(), "INSERT INTO data_user (uuid, username, password, created_at) VALUES ($1, $2, $3 $4)", uuid.New(), username, password, time.Now) 
 	if err != nil{
-		log.Fatal(err)
+		r.logger.Err(err).Msg("Could not create user")
+		return err
 	}
-	defer conn.Close(context.Background())
+	return nil
+}
 
-	_, err = conn.Exec(context.Background(), "INSERT INTO data_user (username, password) VALUES ($1, $2)", username, password) 
+func (r *Repository) FindUserByName(username string) (models.User, error){
+	rows, err := r.pgxpool.Query(r.ctx, "select * from data_user where user_id=$1", username)
 	if err != nil{
-		log.Fatal(err)
-
+		return nil,err
 	}
+	defer rows.Close()
+	var user models.User
+	
+	for rows.Next(){
+		err := rows.Scan(&user)
+		if err != nil{
+			return nil, err
+		}
+	}
+	return nil
 }
