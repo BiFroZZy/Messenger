@@ -1,24 +1,5 @@
-{{  define "contacts"  }}
-{{  template "header"  }}
-{{  template "sidebar" }}
-
-<link rel="stylesheet" href="/web/static/styles.css">
-<body>
-    <div class="channels-main">
-        <div class="channels-container">
-            <div class="channels-text">
-               <p>>Контакты!</p>
-            </div>  
-        </div>  
-    </div>
-</body>
-</header>
-
-{{  template "footer" }}
-{{  end  }}
-
-<style> 
-    .channels-text{
-        color: white;
-    }
-</style>
+{{ define "contacts" }}
+{{ template "header" }}{{ template "sidebar" }}
+<main class="page"><span class="eyebrow">Связаться</span><h1 class="page-title">Контакты</h1><p class="page-copy">По вопросам проекта можно написать команде Genesis.</p></main>
+{{ template "footer" }}
+{{ end }}
