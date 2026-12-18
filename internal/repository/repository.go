@@ -6,8 +6,10 @@ import (
 	"os"
 	"time"
 	"uuid"
+	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog"
 
 	"Messanger/internal/logger"
@@ -40,8 +42,8 @@ func (r *Repository) Close(){
 }
 
 // Запись информации о клиенте в базу данных
-func (r *Repository) CreateUser(username, password string) error{
-	_, err := r.pgxpool.Exec(context.Background(), "INSERT INTO data_user (uuid, username, password, created_at) VALUES ($1, $2, $3 $4)", uuid.New(), username, password, time.Now) 
+func (r *Repository) CreateUser(ctx context.Context, username, password string) error{
+	_, err := r.pgxpool.Exec(ctx, "INSERT INTO data_user (uuid, username, password, created_at) VALUES ($1, $2, $3 $4)", uuid.New(), username, password, time.Now) 
 	if err != nil{
 		r.logger.Err(err).Msg("Could not create user")
 		return err
@@ -49,19 +51,14 @@ func (r *Repository) CreateUser(username, password string) error{
 	return nil
 }
 
-func (r *Repository) FindUserByName(username string) (models.User, error){
-	rows, err := r.pgxpool.Query(r.ctx, "select * from data_user where user_id=$1", username)
-	if err != nil{
-		return nil,err
-	}
-	defer rows.Close()
+func (r *Repository) FindUserByName(ctx context.Context, username string) (models.User, error){
+	rows := r.pgxpool.QueryRow(ctx, "select uuid, username, password, created_at from data_user where username=$1", username)
 	var user models.User
-	
-	for rows.Next(){
-		err := rows.Scan(&user)
-		if err != nil{
-			return nil, err
+	if err := rows.Scan(&user.ID, &user.Name, &user.HashPasssword, &user.CreatedAt); err != nil{
+			if errors.Is(err, pgx.ErrNoRows) {
+				return models.User{}, err
+			}
+			return user, err
 		}
-	}
-	return nil
+	return user, nil
 }
