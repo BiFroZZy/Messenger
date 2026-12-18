@@ -6,6 +6,7 @@ import (
 	"Messanger/internal/configs"
 	"Messanger/internal/logger"
 	"Messanger/internal/websocket"
+	m "Messanger/internal/transport/http"
 
 	"github.com/labstack/echo/v4"
 	"github.com/rs/zerolog"
@@ -43,7 +44,9 @@ func (s *Server) SetTempaltes(){
 }
 
 func (s *Server) Start() error{
+	m.StartMiddlewares(s.e)
 	s.SetTempaltes()
+	
 	go websocket.HandleMessages()
 	if err := s.e.Start(s.cfg.ServerPort); err !=nil{
 		return err
