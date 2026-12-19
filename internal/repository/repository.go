@@ -2,18 +2,17 @@ package repository
 
 import (
 	"context"
-	"fmt"
-	"os"
+	"errors"
 	"time"
 	"uuid"
-	"errors"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
-	"Messanger/internal/logger"
-	"Messanger/internal/models"
+	"Messenger/internal/configs"
+	"Messenger/internal/logger"
+	"Messenger/internal/models"
 )
 
 type Repository struct{
@@ -22,12 +21,13 @@ type Repository struct{
 	ctx 		context.Context
 }
  
-func NewRepo() (*Repository, error){
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%s/%s",os.Getenv("POST_USER"),os.Getenv("POST_PASSWORD"),os.Getenv("POST_HOST"),os.Getenv("POST_PORT"),os.Getenv("POST_DB"))
+func NewRepo(cfg *configs.Config) (*Repository, error){
+	connStr := cfg.POST_USER+"://"+cfg.POST_PASSWORD+":"+cfg.POST_HOST+"@"+cfg.POST_PORT+"/"+cfg.POST_DB
+	var repo *Repository
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, connStr)
 	if err != nil{
-		return nil,err
+		return repo, err
 	}
 	logger := logger.Logger()
 	return &Repository{
@@ -42,8 +42,8 @@ func (r *Repository) Close(){
 }
 
 // Запись информации о клиенте в базу данных
-func (r *Repository) CreateUser(ctx context.Context, username, password string) error{
-	_, err := r.pgxpool.Exec(ctx, "INSERT INTO data_user (uuid, username, password, created_at) VALUES ($1, $2, $3 $4)", uuid.New(), username, password, time.Now) 
+func (r *Repository) CreateUser(ctx context.Context, username, hashPassword string) error{
+	_, err := r.pgxpool.Exec(ctx, "INSERT INTO data_user (uuid, username, password, created_at) VALUES ($1, $2, $3 $4)", uuid.New(), username, hashPassword, time.Now) 
 	if err != nil{
 		r.logger.Err(err).Msg("Could not create user")
 		return err
