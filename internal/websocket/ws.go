@@ -3,7 +3,6 @@ package websocket
 import (
 	"context"
 	"encoding/json"
-	"log"
 	"net/http"
 	"os"
 	"sync"
@@ -13,7 +12,9 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/redis/go-redis/v9"
 
-	"Messanger/internal/models"
+	// "Messanger/internal/configs"
+	logs "Messenger/internal/logger"
+	"Messenger/internal/models"
 )
 
 type Client struct { 
@@ -23,48 +24,43 @@ type Client struct {
 }
 
 var (
-	upgrader = websocket.Upgrader{
-		ReadBufferSize: 1024,
-		WriteBufferSize: 1024,
-		CheckOrigin: func(r *http.Request) bool{
-			return true
-		},}
 	clients    = make(map[*Client]bool)
 	clientsMux = &sync.Mutex{}
 	broadcast  = make(chan models.Message, 100) 
 
 	redisClient *redis.Client
 	maxMessages int64 = 250 
+	logger = logs.Logger()
 )
 
 func SaveMessages(msg models.Message){
 	msgJSON, err := json.Marshal(msg) 
 	if err != nil{
-		log.Printf("Невозможно переписать в JSON сообщение: %v", err)
+		logger.Err(err).Msg("Error occured")
 	}
 	if err := redisClient.LPush(context.Background(), os.Getenv("REDIS_KEY"), msgJSON).Err(); err != nil{
-		log.Printf("Невозможно записать данные в Redis :%v", err)
+		logger.Err(err).Msg("Error occured")
 	} 
 	if err := redisClient.LTrim(context.Background(), os.Getenv("REDIS_KEY"), 0, maxMessages-1).Err(); err != nil{
-		log.Printf("Невозможно разделить сообщения: %v", err)
+		logger.Err(err).Msg("Error occured")
 	}
 }
 
-func SendHistory(ws *websocket.Conn){
+func SendHistory(ctx context.Context,ws *websocket.Conn){
 	messages, err := redisClient.LRange(context.Background(), os.Getenv("REDIS_KEY"), 0, maxMessages-1).Result()
 	if err != nil{
-		log.Printf("%v", err)
+		logger.Err(err).Msg("Error occured")
 	}
 	if len(messages) == 0 {
-		log.Println("История сообщений пуста")
+		logger.Err(err).Msg("Error occured")
 	}
 	for i := len(messages)-1; i >= 0; i--{
 		var msg models.Message
 		if err := json.Unmarshal([]byte(messages[i]), &msg); err != nil{
-			log.Printf("%v", err)
+			logger.Err(err).Msg("Error occured")
 		}
 		if err := ws.WriteJSON(msg); err != nil{
-			log.Printf("%v", err)
+			logger.Err(err).Msg("Error occured")
 		}
 	}
 }
@@ -73,13 +69,13 @@ func SendHistory(ws *websocket.Conn){
 func GetHistory(c echo.Context){
 	messages, err := redisClient.LRange(context.Background(), os.Getenv("REDIS_KEY"), 0, maxMessages-1).Result()
 	if err != nil{
-		log.Printf("%v", err)
+		logger.Err(err).Msg("Error occured")
 	}  
 	var res []models.Message
 	for i := len(messages)-1; i >=0; i--{
 		var msg models.Message
 		if err := json.Unmarshal([]byte(messages[i]), &msg); err != nil{
-			log.Printf("Ошибка при десериаизации данных: %v", err)
+			logger.Err(err).Msg("Error occured")
 			continue
 		}
 		res = append(res, msg)
@@ -91,9 +87,15 @@ func GetHistory(c echo.Context){
 
 
 func HandleConnections(c echo.Context) error {
+	upgrader := websocket.Upgrader{
+		ReadBufferSize: 1024,
+		WriteBufferSize: 1024,
+		CheckOrigin: func(r *http.Request) bool{
+			return true
+	},}
 	ws, err := upgrader.Upgrade(c.Response(), c.Request(), nil)
 	if err != nil {
-		log.Printf("WebSocket upgrade error: %v", err)
+		logger.Err(err).Msg("Error occured")
 		return nil
 	}
 	defer ws.Close()
@@ -117,12 +119,12 @@ func HandleConnections(c echo.Context) error {
 		err := ws.ReadJSON(&msg)
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("Read error: %v", err)
+				logger.Err(err).Msg("Error occured")
 			}
 			break
 		}
 		msg.Time = time.Now().Format("15:04") 
-		log.Printf("Получено сообщение: %s", msg.Content)
+		logger.Info().Msg(msg.Content)
 
 		SaveMessages(msg)
 		broadcast <- msg 
@@ -138,7 +140,7 @@ func PingClient(client *Client){
         case <-ticker.C:
             client.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
             if err := client.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
-                log.Printf("Ping error: %v", err)
+                logger.Err(err).Msg("Error occured")
                 return
             }
         case <-client.stopPing: 
@@ -157,7 +159,7 @@ func RegisterClient(client *Client) {
 		Time: 	time.Now().Format("15:04"),
 	}	
 	broadcast <- newClientMessage // Отправка сообщения в общий канал
-	log.Printf("Новый клиент подключен. Всего клиентов: %d", len(clients))
+	logger.Info().Msg("clients in here: "+string(len(clients)))
 	go client.WritePump() 
 }
 
@@ -168,7 +170,7 @@ func UnregisterClient(client *Client) {
 	close(client.stopPing)
 
 	delete(clients, client)
-	log.Printf("Клиент отключен. Осталось клиентов: %d", len(clients))
+	logger.Info().Msg("Клиент отключен. Осталось клиентов: "+string(len(clients)))
 
 	leaveMsg := models.Message{ 
 		Username: "System",
@@ -189,7 +191,7 @@ func (c *Client) WritePump() {
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			err := c.conn.WriteJSON(msg)
 			if err != nil {
-				log.Printf("Write error: %v", err)
+				logger.Err(err).Msg("Error occured")
 				return
 			}
 	}
@@ -203,7 +205,7 @@ func HandleMessages() {
 			select {
 				case client.send <- msg:  
 				default:
-					log.Printf("Канал клиента переполнен, сообщение пропущено")
+					logger.Info().Msg("Канал клиента переполнен, сообщение пропущено")
 			}
 		}
 		clientsMux.Unlock()
