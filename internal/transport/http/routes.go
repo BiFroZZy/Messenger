@@ -3,9 +3,9 @@ package http
 import (
 	"net/http"
 	"github.com/labstack/echo/v4"
-	"Messanger/internal/websocket"
-	"Messanger/internal/mail"
-	s "Messanger/internal/service"
+	"Messenger/internal/websocket"
+	"Messenger/internal/mail"
+	s "Messenger/internal/service"
 )
 
 func SetRoutes(e *echo.Echo, usrRepo s.UserRepository){
@@ -18,10 +18,15 @@ func SetRoutes(e *echo.Echo, usrRepo s.UserRepository){
 		return nil
 	})
 	service := s.NewUserService(usrRepo)
-	e.GET("/home", homePage)
-	e.GET("/contacts", contactsPage)
-	e.GET("/about", aboutPage)
-	e.GET("/chat", chatPage)
+	users := e.Group("/users/:id")
+	users.GET("/home", homePage)
+	users.GET("/contacts", contactsPage)
+	users.GET("/about", aboutPage)
+	users.GET("/chat", chatPage)
+	users.GET("/ws", func(c echo.Context) error {
+		websocket.HandleConnections(c)
+		return nil
+	})
 
 	e.GET("/auth", showAuthPage)
 	e.POST("/auth/post", service.Auth)
@@ -35,8 +40,5 @@ func SetRoutes(e *echo.Echo, usrRepo s.UserRepository){
 	e.GET("/codes", showCheckCode)
 	e.POST("/codes/post", mail.CheckCode)
 	
-	e.GET("/ws", func(c echo.Context) error {
-		websocket.HandleConnections(c)
-		return nil
-	})
+	
 }
