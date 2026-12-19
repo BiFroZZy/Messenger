@@ -11,16 +11,17 @@ import(
 func MiddlewareSessions(next echo.HandlerFunc) echo.HandlerFunc{ // Создаем Middleware для сессии
 	return func(c echo.Context) error{
 		var store = sessions.NewCookieStore([]byte(os.Getenv("SECRET_KEY")))
-		// store.Options = &sessions.Options{
-		// 	HttpOnly: true,
-
-		// }
+		store.Options = &sessions.Options{
+			HttpOnly: true,
+			Secure: false,
+			MaxAge: 0,
+		}
 		session, _ := store.Get(c.Request(), "genesis-auth")
 		c.Set("session", session)
 		return next(c)
 	}	
 }
-func StartMiddlewares(e echo.Echo){
+func StartMiddlewares(e *echo.Echo){
 	e.Use(MiddlewareSessions)
 	e.Use(middleware.Logger()) // Middleware
 	e.Use(middleware.Recover())
