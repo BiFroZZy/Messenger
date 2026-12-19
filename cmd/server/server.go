@@ -3,11 +3,11 @@ import (
 	"html/template"
 	"io"
 
-	"Messanger/internal/configs"
-	"Messanger/internal/logger"
-	"Messanger/internal/websocket"
-	m "Messanger/internal/transport/http"
-	s "Messanger/internal/service"
+	"Messenger/internal/configs"
+	"Messenger/internal/logger"
+	"Messenger/internal/websocket"
+	m "Messenger/internal/transport/http"
+	s "Messenger/internal/service"
 
 	"github.com/labstack/echo/v4"
 	"github.com/rs/zerolog"
@@ -51,7 +51,7 @@ func (s *Server) Start() error{
 	s.SetTempaltes()
 	m.SetRoutes(s.e, s.userRepo)
 	go websocket.HandleMessages()
-	if err := s.e.Start(s.cfg.ServerPort); err !=nil{
+	if err := s.e.Start(":"+s.cfg.ServerPort); err !=nil{
 		return err
 	}
 	return nil
