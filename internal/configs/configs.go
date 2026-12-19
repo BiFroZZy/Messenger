@@ -4,7 +4,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kelseyhightower/envconfig"
 
-	"Messanger/internal/logger"
+	"Messenger/internal/logger"
 )
 
 type Config struct{
@@ -14,6 +14,7 @@ type Config struct{
 	POST_HOST 		string `envconfig:"POST_HOST"`
 	POST_PORT 		string `envconfig:"POST_PORT"`
 	POST_DB 		string `envconfig:"POST_DB"`
+	REDIS_PORT 		string `envconfig:"REDIS_PORT"`
 }
 
 func Load() (*Config, error){
