@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"github.com/labstack/echo/v4"
 	"Messenger/internal/websocket"
-	"Messenger/internal/mail"
 	s "Messenger/internal/service"
 )
 
@@ -27,18 +26,9 @@ func SetRoutes(e *echo.Echo, usrRepo s.UserRepository){
 		websocket.HandleConnections(c)
 		return nil
 	})
-
 	e.GET("/auth", showAuthPage)
 	e.POST("/auth/post", service.Auth)
 
 	e.GET("/reg", showRegPage)
 	e.POST("/reg/post", service.Registrate)
-
-	e.GET("/mails", showEnterMail)
-	e.POST("/mails/post", mail.SendWithGomail)
-
-	e.GET("/codes", showCheckCode)
-	e.POST("/codes/post", mail.CheckCode)
-	
-	
 }
