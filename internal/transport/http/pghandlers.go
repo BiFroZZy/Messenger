@@ -35,18 +35,6 @@ func showRegPage(c echo.Context) error{
         "Error": "", 
     })
 }
-func showEnterMail(c echo.Context) error{
-	return c.Render(http.StatusOK, "Entermail", map[string]interface{}{
-        "Title": "Registration",
-        "Error": "", 
-    })
-}
-func showCheckCode(c echo.Context) error{
-	return c.Render(http.StatusOK, "Sending code", map[string]interface{}{
-        "Title": "Registration",
-        "Error": "Wrong mail!", 
-    })
-}
 // Функция, показывающая страницу авторизации
 func showAuthPage(c echo.Context) error { 
 	 return c.Render(http.StatusOK, "Authorization", map[string]interface{}{
