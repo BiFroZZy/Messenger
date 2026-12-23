@@ -22,13 +22,11 @@ func Load() (*Config, error){
 	logger := logger.Logger()
 	if err := godotenv.Load(); err != nil{
 		logger.Err(err).Msg("Couldn't get .env")
-		// return nil, err
 		panic(err)
 	}
 	if err := envconfig.Process("", &cfg); err != nil{
 		logger.Err(err).Msg("Error loading .env file")
 		panic(err)
-		// return nil, err
 	}
 	return &cfg, nil
 }
