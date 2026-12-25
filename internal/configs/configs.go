@@ -15,6 +15,7 @@ type Config struct{
 	POST_PORT 		string `envconfig:"POST_PORT"`
 	POST_DB 		string `envconfig:"POST_DB"`
 	REDIS_PORT 		string `envconfig:"REDIS_PORT"`
+	SECRET_KEY 		string `envconfig:"SECRET_KEY"`
 }
 
 func Load() (*Config, error){
