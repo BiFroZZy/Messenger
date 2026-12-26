@@ -1,8 +1,8 @@
 package models
 
 import (
-	"uuid"
 	"time"
+	"github.com/google/uuid"
 )
 
 type Message struct{ 
