@@ -6,3 +6,4 @@ Dockerfile*
 vendor/
 .vscode/
 README.md
+.env

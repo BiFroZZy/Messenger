@@ -1,500 +1,69 @@
 {{ define "chat" }}
-{{ template "header" }}
-{{ template "sidebar" }}
-
-<link rel="stylesheet" href="/web/static/styles.css">
-<body>
-    <div class="contacts-main">
-        <div class="contacts-text">
-            <div class="chat-header">
-                <h1 class="chat-title">Genesis WebSocket Chat</h1>
-            </div>
-            <div id="userStatus">Статус: <span id="status">Подключение...</span></div>
-            <input type="text" id="usernameInput" placeholder="Введите ваше имя:" class="username-input">
-
-            <div id="messages" class="messages"></div>
-
-            <div class="input-area">
-                <div class="wrapper-input">
-                    <input type="text" id="messageInput" placeholder="Введите сообщение..." autocomplete="off" class="message-input">
-                    <button onclick="sendMessage()" class="send-btn">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                                <path d="M2 21L23 12L2 3V10L17 12L2 14V21Z" fill="currentColor"/>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script>
-        let reconnectAttempts = 0;
-        let currentUsername = "";
-        const socket = new WebSocket("wss://genesis.cloudpub.ru:/ws"); // Использовал через админа в командлайне netsh advfirewall firewall add rule name="WebServer 8080" dir=in action=allow protocol=TCP localport=8080 
-        const messagesContainer = document.getElementById("messages");
-        const messageInput = document.getElementById("messageInput");
-        const userStatus = document.getElementById("userStatus");
-        const status = document.getElementById("status");
-        const usernameInput = document.getElementById("usernameInput");
-        
-        usernameInput.addEventListener("input", function() {
-            currentUsername = usernameInput.value.trim();
-        });
-    
-        socket.onopen = function(event) {
-            userStatus.textContent = "Подключено";
-            userStatus.style.color = "green";
-            addMessage("System", "Connected to chat", new Date().toLocaleTimeString());
-        };
-        socket.onmessage = function(event) {
-            const msg = JSON.parse(event.data);
-            addMessage(msg.username, msg.content, msg.time);
-        };
-        socket.onclose = function(event) {
-            addMessage("System", "Disconnected from chat");
-            userStatus.style.color = "red";
-            userStatus.textContent = "Отключено"; 
-            addMessage("System", "Disconnected from chat", new Date().toLocaleTimeString());
-            setTimeout(reconnect, Math.min(3000, reconnectAttempts * 1000));
-            reconnectAttempts++;
-        };
-        socket.onerror = function(error) {
-            userStatus.textContent = "Ошибка";
-            userStatus.style.color = "orange";
-            addMessage("System", "Connection error", new Date().toLocaleTimeString());
-        };
-
-        function sendMessage() {
-            const message = messageInput.value.trim();
-            const username = usernameInput.value.trim();
-
-            if (!username){
-                alert("Введите ваше имя!");
-                usernameInput.focus();
-                return;
-            };
-            if (socket.readyState != WebSocket.OPEN){
-                addMessage("System", "Соединение не установлено", new Date().toLocaleTimeString());
-                return;
-            }
-            if (message && socket.readyState === WebSocket.OPEN) {
-                const msg = {
-                    username: username, 
-                    content: message,
-                    time: new Date().toLocaleTimeString()
-                };
-                socket.send(JSON.stringify(msg));
-                messageInput.value = "";
-            }
-        }
-
-        function addMessage(username, content, time) {
-            const messageElement = document.createElement("div");
-            const isMyMessage = username === currentUsername;
-            messageElement.classList.add("message");
-
-            if (username === "System") {
-                messageElement.classList.add("system-message");
-                messageElement.innerHTML = `<em>${content}</em>`;
-            } else if (isMyMessage) {
-                messageElement.classList.add("my-message");
-                messageElement.innerHTML = `
-                    <div class="message-content my-content">
-                        <div class="message-info">
-                            <span class="message-time">${time}</span>
-                            <strong class="message-username">${username}</strong>
-                        </div>
-                        <div class="message-text">${content}</div>
-                    </div>
-                `;
-            } else {
-                messageElement.classList.add("other-message");
-                messageElement.innerHTML = `
-                    <div class="message-content other-content">
-                        <div class="message-info">
-                            <strong class="message-username">${username}</strong>
-                            <span class="message-time">${time}</span>
-                        </div>
-                        <div class="message-text">${content}</div>
-                    </div>
-                `;
-            }
-            messagesContainer.appendChild(messageElement);
-            messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }
-        messageInput.addEventListener("keypress", function(event) {
-            if (event.key === "Enter") {
-                sendMessage();
-            }
-        });
-        messageInput.focus();
-    </script>
-</body>    
-
-<style> 
-    .contacts-main {
-        margin-left: 0;
-        margin-right: 0;
-        /* transition: margin-left 0.3s ease; */
-        background: linear-gradient(rgb(35, 35, 35));
-        min-height: 100vh;
-        padding: 20px 0;
-
-        width: 100%; 
-        max-width: 100%; 
-        box-sizing: border-box; /* Добавь это */
-    }
-
-    .contacts-text {
-        color: #e2e8f0;
-        font-family: 'Segoe UI', system-ui, sans-serif;
-        text-align: center;
-        font-size: 18px;
-        margin: 0 auto;
-        padding: 20px;
-        /* max-width: 800px; */
-
-        max-width: 100%;
-        width: 100%;
-
-        box-sizing: border-box;
-    }
-
-    .chat-header {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin-bottom: 30px;
-        position: relative;
-    }
-
-    .chat-title {
-        font-size: 2.2rem;
-        margin: 0;
-        text-align: center;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        -webkit-background-clip: text;
-        /* -webkit-text-fill-color: transparent; */
-        background-clip: text;
-        font-weight: 700;
-        letter-spacing: -0.5px;
-    }
-
-    #userStatus {
-        margin-bottom: 20px;
-        font-size: 1rem;
-        font-weight: 500;
-        padding: 8px 16px;
-        background: rgba(255,255,255,0.1);
-        border-radius: 20px;
-        display: inline-block;
-        backdrop-filter: blur(10px);
-    }
-
-    .username-input {
-        width: 100%;
-        max-width: 400px;
-        padding: 14px 20px;
-        margin-bottom: 25px;
-        border: 2px solid rgba(255,255,255,0.1);
-        border-radius: 12px;
-        background: rgba(255,255,255,0.05);
-        color: #e2e8f0;
-        box-sizing: border-box;
-        font-size: 15px;
-        font-weight: 500;
-        transition: all 0.3s ease;
-        backdrop-filter: blur(10px);
-    }
-
-    .username-input:focus {
-        outline: none;
-        border-color: #667eea;
-        background: rgba(255,255,255,0.08);
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
-
-    .messages {
-        background: rgba(255,255,255,0.03);
-        backdrop-filter: blur(20px);
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 16px;
-        padding: 24px;
-        min-height: 400px;
-        max-height: 60vh;
-        margin: 0 auto 25px auto;
-        width: 100%;
-
-        /* max-width: 800px; */
-        max-width: 100%;
-        box-sizing: border-box; /* Добавь это */
-
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        box-shadow: 0 8px 32px rgba(0,0,0,0.1);
-    }
-
-    .input-area {
-        width: 100%;
-        max-width: 800px;
-        margin: 0 auto;
-    }
-
-    .wrapper-input {
-        position: relative;
-        width: 100%;
-        /* max-width: 800px; */
-
-        max-width: 100%; /* Измени с 800px */
-
-        margin: 0 auto;
-    }
-
-    .message-input {
-        width: 100%;
-        padding: 16px 60px 16px 20px;
-        border: 2px solid rgba(255,255,255,0.1);
-        border-radius: 50px;
-        background: rgba(255,255,255,0.05);
-        color: #e2e8f0;
-        font-size: 15px;
-        font-weight: 500;
-        transition: all 0.3s ease;
-        backdrop-filter: blur(10px);
-        box-sizing: border-box;
-    }
-
-    .message-input:focus {
-        outline: none;
-        border-color: #667eea;
-        background: rgba(255,255,255,0.08);
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
-
-    .message-input::placeholder {
-        color: #94a3b8;
-    }
-
-    .send-btn {
-        position: absolute;
-        right: 6px;
-        top: 50%;
-        transform: translateY(-50%);
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border: none;
-        border-radius: 50%;
-        cursor: pointer;
-        padding: 0px;
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-    }
-
-    .send-btn:hover {
-        transform: translateY(-50%) scale(1.05);
-        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
-    }
-
-    .send-btn:active {
-        transform: translateY(-50%) scale(0.95);
-    }
-
-    /* Стили сообщений */
-    .message {
-        display: flex;
-        width: 100%;
-    }
-
-    .my-message {
-        justify-content: flex-end;
-    }
-
-    .other-message {
-        justify-content: flex-start;
-    }
-
-    .message-content {
-        max-width: 70%;
-        padding: 12px 18px;
-        border-radius: 18px;
-        position: relative;
-        word-wrap: break-word;
-    }
-
-    .my-content {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border-bottom-right-radius: 6px;
-
-        text-align: right;
-    }
-
-    .other-content {
-        background: rgba(255,255,255,0.1);
-        color: #e2e8f0;
-        border-bottom-left-radius: 6px;
-        backdrop-filter: blur(10px);
-
-
-        margin-left: 0;
-
-        text-align: left;
-    }
-
-    .message-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 4px;
-        font-size: 0.85rem;
-        opacity: 0.9;
-    }
-
-    .my-content .message-header {
-        flex-direction: row-reverse;
-    }
-
-    .message-username {
-        font-weight: 600;
-        font-size: 0.9rem;
-    }
-
-    .message-time {
-        font-size: 0.75rem;
-        opacity: 0.8;
-    }
-
-    .message-text {
-        font-size: 0.95rem;
-        line-height: 1.4;
-    }
-
-    .system-message {
-        justify-content: center;
-        margin: 10px 0;
-    }
-
-    .system-content {
-        background: rgba(255,255,255,0.05);
-        color: #94a3b8;
-        padding: 8px 16px;
-        border-radius: 12px;
-        font-size: 0.85rem;
-        font-style: italic;
-        backdrop-filter: blur(10px);
-    }
-
-    /* Скроллбар */
-    .messages::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .messages::-webkit-scrollbar-track {
-        background: rgba(255,255,255,0.05);
-        border-radius: 3px;
-    }
-
-    .messages::-webkit-scrollbar-thumb {
-        background: rgba(255,255,255,0.2);
-        border-radius: 3px;
-    }
-
-    .messages::-webkit-scrollbar-thumb:hover {
-        background: rgba(255,255,255,0.3);
-    }
-
-        /* Мобильная версия */
-@media screen and (max-width: 768px) {
-    .wrapper-input {
-        position: relative;
-        width: 100%;
-    }
-    
-    .message-input {
-        padding: 12px 50px 12px 16px !important;
-        font-size: 14px;
-        width: 100%;
-        box-sizing: border-box;
-    }
-    
-    .send-btn {
-        width: 20px !important;
-        height: 30px !important;
-        padding: 5px !important;
-        right: 6px !important;
-        top: 50% !important;
-        transform: translateY(-50%) !important;
-    }
-}
-
-    @media screen and (max-width: 480px) {
-        .chat-title {
-            font-size: 1.5rem;
-        }
-
-        .messages {
-            padding: 15px 12px;
-            max-height: 45vh;
-        }
-
-        .message-bubble {
-            max-width: 90%;
-            padding: 10px 14px;
-        }
-
-        .message-header {
-            font-size: 0.8rem;
-        }
-
-        .message-text {
-            font-size: 0.9rem;
-        }
-    }
-
-    
-
-    @media (max-width: 1024px) {
-        .sidenav.open ~ .contacts-main {
-            /* margin-right: 280px; */
-
-            margin-left: 0 !important; /* Убери старые стили */
-            margin-right: 0 !important;
-            
-        }
-    }
-
-    @media (min-width: 1025px) {
-        .sidenav.open ~ .contacts-main {
-            /* margin-right: 200px; */
-
-            margin-left: 0 !important; /* Убери старые стили */
-        }
-    }
-        /* Особые стили для очень маленьких экранов */
-    @media screen and (max-width: 360px) {
-        .username-input,
-        .message-input {
-            padding: 10px 50px 10px 12px;
-            font-size: 12px;
-        }
-
-        .send-btn {
-            width: 36px;
-            height: 36px;
-            padding: 6px;
-            right: 5px;
-        }
-
-        .message-input {
-            padding-right: 50px;
-        }
-    }
+{{ template "header" }}{{ template "sidebar" }}
+<main class="chat-page"><header class="chat-heading"><div><span class="eyebrow">Общий чат</span><h1 class="page-title">Разговоры</h1></div><div class="chat-status"><span class="status-dot" id="statusDot"></span><span id="status">Подключение…</span></div></header>
+<label class="chat-name-label" for="usernameInput">Ваше имя</label><input type="text" id="usernameInput" class="username-input" placeholder="Введите имя" maxlength="50" autocomplete="nickname">
+<section id="messages" class="messages" aria-live="polite" aria-label="Сообщения"></section>
+<form class="chat-composer" id="messageForm"><input type="text" id="messageInput" class="message-input" placeholder="Напишите сообщение…" autocomplete="off" maxlength="2000"><button type="submit" class="send-btn" aria-label="Отправить">Отправить</button></form></main>
+<style>
+.chat-page{width:min(100% - 40px,920px);margin:0 auto;padding:36px 0;flex:1;display:flex;flex-direction:column;min-height:0}.chat-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}.chat-heading .page-title{margin:4px 0 0}.chat-status{display:flex;align-items:center;gap:8px;color:#888;font-size:12px}.status-dot{width:7px;height:7px;border-radius:50%;background:#666}.status-dot.online{background:#75c991}.chat-name-label{font-size:12px;color:#888;margin:0 0 6px}.username-input,.message-input{color:#eee;background:#0b0b0b;border:1px solid #292929;border-radius:9px;padding:11px 13px;outline:none}.username-input{width:min(100%,300px);margin-bottom:14px}.username-input:focus,.message-input:focus{border-color:#666}.messages{flex:1;min-height:280px;max-height:58vh;overflow-y:auto;border:1px solid #222;border-radius:12px;background:#0c0c0c;padding:18px;display:flex;flex-direction:column;gap:10px}.message{max-width:min(78%,560px);padding:10px 12px;border:1px solid #252525;border-radius:10px;background:#141414;text-align:left;overflow-wrap:anywhere}.my-message{align-self:flex-end;background:#e5e5e5;color:#111;border-color:#e5e5e5}.other-message{align-self:flex-start}.system-message{align-self:center;border:0;background:transparent;color:#777;font-size:12px;padding:3px}.message-info{display:flex;justify-content:space-between;gap:14px;margin-bottom:2px;font-size:11px;opacity:.7}.message-text{font-size:14px;white-space:pre-wrap}.chat-composer{display:flex;gap:8px;margin-top:12px}.message-input{flex:1;min-width:0}.send-btn{border:1px solid #e5e5e5;border-radius:9px;background:#e5e5e5;color:#111;padding:0 17px;font-weight:600;cursor:pointer}.send-btn:hover{background:#ccc}@media(max-width:600px){.chat-page{width:calc(100% - 32px);padding:26px 0}.messages{max-height:55vh;padding:12px}.message{max-width:90%}.send-btn{padding:0 12px}}
 </style>
+<script>
+(() => {
+  const messages = document.getElementById("messages");
+  const input = document.getElementById("messageInput");
+  const username = document.getElementById("usernameInput");
+  const status = document.getElementById("status");
+  const statusDot = document.getElementById("statusDot");
+  const form = document.getElementById("messageForm");
+  let socket;
+  let retry = 0;
+  let manuallyClosed = false;
 
+  function connect() {
+    const wsURL = new URL("/ws", window.location.href);
+    wsURL.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(wsURL);
+    socket.onopen = () => { retry = 0; status.textContent = "В сети"; statusDot.classList.add("online"); };
+    socket.onmessage = event => {
+      try { const msg = JSON.parse(event.data); addMessage(msg.username, msg.content, msg.time); }
+      catch (_) { addMessage("System", "Не удалось прочитать сообщение", ""); }
+    };
+    socket.onerror = () => { status.textContent = "Ошибка соединения"; };
+    socket.onclose = () => {
+      status.textContent = "Нет соединения"; statusDot.classList.remove("online");
+      if (!manuallyClosed) setTimeout(connect, Math.min(1000 * (2 ** retry++), 10000));
+    };
+  }
+
+  function addMessage(author, content, time) {
+    const item = document.createElement("article");
+    item.className = "message";
+    if (author === "System") item.classList.add("system-message");
+    else if (author === username.value.trim()) item.classList.add("my-message");
+    else item.classList.add("other-message");
+    if (author === "System") {
+      item.textContent = content || "";
+    } else {
+      const meta = document.createElement("div"); meta.className = "message-info";
+      const name = document.createElement("strong"); name.textContent = author || "Гость";
+      const stamp = document.createElement("span"); stamp.textContent = time || "";
+      meta.append(name, stamp);
+      const text = document.createElement("div"); text.className = "message-text"; text.textContent = content || "";
+      item.append(meta, text);
+    }
+    messages.appendChild(item); messages.scrollTop = messages.scrollHeight;
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const text = input.value.trim(); const name = username.value.trim();
+    if (!name) { username.focus(); return; }
+    if (!text || !socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({username:name, content:text})); input.value = "";
+  });
+  window.addEventListener("beforeunload", () => { manuallyClosed = true; if (socket) socket.close(); });
+  connect();
+})();
+</script>
 {{ template "footer" }}
 {{ end }}

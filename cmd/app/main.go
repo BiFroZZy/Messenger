@@ -1,16 +1,29 @@
 package main
 
 import (
-	"log"
-	"github.com/joho/godotenv"
-	"Messanger/cmd/handlers"
-	"Messanger/internal/database"
+	"Messenger/cmd/server"
+	"Messenger/internal/logger"
+	"Messenger/internal/configs"
+	"Messenger/internal/repository"
 )
 
 func main(){
-	if err := godotenv.Load(); err != nil{ // Проверка на подключение к файлу среды окружения .env
-		log.Printf("Can't connect to .env file: %v", err)
+	logger := logger.Logger()
+	
+	cfg, err := configs.Load()
+	if err != nil{
+		logger.Err(err).Msg("Error occured")
 	}
-	database.InitDB() // Проверка на базу данных
-	handlers.HandleRequests() // Поддержка запросов
+
+	r, err := repository.NewRepo(cfg)
+	if err != nil{
+		logger.Err(err).Msg("Error occured")
+	}
+	defer r.Close()
+	
+	srv := server.New(cfg, r)
+	if err := srv.Start(); err!=nil{
+		logger.Err(err).Msg("Error occured")
+	}
+	logger.Info().Msg("Starting App")
 }
