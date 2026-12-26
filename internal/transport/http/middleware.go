@@ -13,8 +13,9 @@ import (
 	auth "Messenger/internal/jwt"
 )
 
-func AuthMiddlewareWithKJWT(next echo.HandlerFunc, cfg configs.Config) echo.HandlerFunc{
+func AuthMiddlewareWithKJWT(next echo.HandlerFunc) echo.HandlerFunc{
 	return func(c echo.Context) error{
+		var cfg configs.Config
 		authHeader := c.Request().Header.Get("Authorization")
 		if authHeader == "" {
 			http.Error(c.Response().Writer, "Токен не предоставлен", http.StatusUnauthorized)
